@@ -1,0 +1,8 @@
+# shunyan - Flutter project (managed in its own repo)
+shunyan/build/
+shunyan/.dart_tool/
+shunyan/android/.gradle/
+shunyan/ios/Pods/
+shunyan/.flutter-plugins-dependencies
+shunyan/pubspec.lock
+shunyan/*.log
