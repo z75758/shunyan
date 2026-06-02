@@ -13,7 +13,7 @@ class App extends StatelessWidget {
       title: '瞬言',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      routerConfig: appRouter(context.watch<AuthProvider>()),
+      routerConfig: appRouter(context.read<AuthProvider>()),
     );
   }
 }

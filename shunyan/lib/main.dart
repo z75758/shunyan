@@ -11,62 +11,32 @@ import 'providers/contacts_provider.dart';
 import 'providers/chat_provider.dart';
 import 'providers/status_provider.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   try {
     await Supabase.initialize(
       url: 'https://mbleosbkslrooztywidk.supabase.co',
-      anonKey:
-          'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ibGVvc2Jrc2xyb296dHl3aWRrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk5MDM1NzUsImV4cCI6MjA5NTQ3OTU3NX0.78BqWJDnEUhkyln6sWX9JqPz9QbRWuFxwN8GuJoZMuw',
+      anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ibGVvc2Jrc2xyb296dHl3aWRrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk5MDM1NzUsImV4cCI6MjA5NTQ3OTU3NX0.78BqWJDnEUhkyln6sWX9JqPz9QbRWuFxwN8GuJoZMuw',
     );
   } catch (e) {
-    runApp(MaterialApp(
-      home: Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Text('Supabase 初始化失败:\n$e',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.red, fontSize: 16)),
-          ),
-        ),
-      ),
-    ));
-    return;
+    debugPrint('Supabase init error: $e');
   }
 
-  runApp(const ShunYanApp());
-}
+  final dbService = DbService();
+  final authService = AuthService(dbService);
+  final storageService = StorageService();
 
-class ShunYanApp extends StatelessWidget {
-  const ShunYanApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final authService = AuthService();
-    final dbService = DbService();
-    final storageService = StorageService();
-
-    return MultiProvider(
+  runApp(
+    MultiProvider(
       providers: [
-        ChangeNotifierProvider(
-          create: (_) => AuthProvider(authService, dbService),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => GroupsProvider(dbService),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => ContactsProvider(dbService),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => ChatProvider(dbService),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => StatusProvider(dbService, storageService),
-        ),
+        ChangeNotifierProvider(create: (_) => AuthProvider(authService, dbService)),
+        ChangeNotifierProvider(create: (_) => ChatProvider(dbService)),
+        ChangeNotifierProvider(create: (_) => ContactsProvider(dbService)),
+        ChangeNotifierProvider(create: (_) => GroupsProvider(dbService)),
+        ChangeNotifierProvider(create: (_) => StatusProvider(dbService, storageService)),
       ],
       child: const App(),
-    );
-  }
+    ),
+  );
 }

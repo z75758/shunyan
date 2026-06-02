@@ -1,15 +1,20 @@
 class AppUser {
   final String uid;
-  final String phoneNumber;
+  final String account;
+  final String? email;
   final String username;
   final String? avatarUrl;
   final String? bio;
   final DateTime createdAt;
   final DateTime lastSeen;
 
+  /// Alias for uid — used by screens that call `currentUser.id`.
+  String get id => uid;
+
   AppUser({
     required this.uid,
-    required this.phoneNumber,
+    required this.account,
+    this.email,
     required this.username,
     this.avatarUrl,
     this.bio,
@@ -20,7 +25,8 @@ class AppUser {
   factory AppUser.fromMap(Map<String, dynamic> map) {
     return AppUser(
       uid: map['uid'] as String,
-      phoneNumber: map['phone_number'] as String,
+      account: map['account'] as String,
+      email: map['email'] as String?,
       username: map['username'] as String,
       avatarUrl: map['avatar_url'] as String?,
       bio: map['bio'] as String?,
@@ -32,7 +38,8 @@ class AppUser {
   Map<String, dynamic> toMap() {
     return {
       'uid': uid,
-      'phone_number': phoneNumber,
+      'account': account,
+      'email': email,
       'username': username,
       'avatar_url': avatarUrl,
       'bio': bio,
@@ -49,7 +56,8 @@ class AppUser {
   }) {
     return AppUser(
       uid: uid,
-      phoneNumber: phoneNumber,
+      account: account,
+      email: email,
       username: username ?? this.username,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       bio: bio ?? this.bio,

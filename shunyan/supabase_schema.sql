@@ -1,18 +1,59 @@
--- Supabase Schema for 瞬言 (ShunYan)
--- Run this in the Supabase SQL Editor
+-- 瞬言 (ShunYan) 数据库初始化脚本
+-- 在 Supabase SQL Editor 中全部执行
+-- https://supabase.com/dashboard/project/mbleosbkslrooztywidk/sql/new
 
--- Users table
+-- =============================================
+-- 1. 用户表（自定义认证）
+-- =============================================
 CREATE TABLE IF NOT EXISTS users (
-  uid TEXT PRIMARY KEY,
-  phone_number TEXT UNIQUE NOT NULL,
+  uid UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  account TEXT UNIQUE NOT NULL,
+  email TEXT UNIQUE,
   username TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  password_salt TEXT NOT NULL,
   avatar_url TEXT,
   bio TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   last_seen TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Groups table
+-- =============================================
+-- 2. 账号计数器（用于分配8位账号）
+-- =============================================
+CREATE TABLE IF NOT EXISTS account_counter (
+  id INT PRIMARY KEY DEFAULT 1,
+  next_value INT NOT NULL DEFAULT 0
+);
+
+INSERT INTO account_counter (id, next_value)
+VALUES (1, 0)
+ON CONFLICT (id) DO NOTHING;
+
+-- RPC：原子分配下一个账号
+CREATE OR REPLACE FUNCTION next_account()
+RETURNS json
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  next_val INT;
+  account_str TEXT;
+BEGIN
+  UPDATE account_counter SET next_value = next_value + 1 WHERE id = 1
+  RETURNING next_value INTO next_val;
+
+  IF next_val > 99999999 THEN
+    RAISE EXCEPTION 'Account limit reached';
+  END IF;
+
+  account_str := LPAD(next_val::TEXT, 8, '0');
+  RETURN json_build_object('account', account_str);
+END;
+$$;
+
+-- =============================================
+-- 3. 聊天分组
+-- =============================================
 CREATE TABLE IF NOT EXISTS groups (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name TEXT NOT NULL,
@@ -24,7 +65,6 @@ CREATE TABLE IF NOT EXISTS groups (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Group members
 CREATE TABLE IF NOT EXISTS group_members (
   group_id UUID REFERENCES groups(id) ON DELETE CASCADE,
   user_id TEXT REFERENCES users(uid),
@@ -33,7 +73,9 @@ CREATE TABLE IF NOT EXISTS group_members (
   PRIMARY KEY (group_id, user_id)
 );
 
--- Contacts
+-- =============================================
+-- 4. 联系人 & 好友请求
+-- =============================================
 CREATE TABLE IF NOT EXISTS contacts (
   user_id TEXT REFERENCES users(uid),
   contact_id TEXT REFERENCES users(uid),
@@ -43,7 +85,6 @@ CREATE TABLE IF NOT EXISTS contacts (
   PRIMARY KEY (user_id, contact_id)
 );
 
--- Friend requests
 CREATE TABLE IF NOT EXISTS friend_requests (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   from_uid TEXT REFERENCES users(uid),
@@ -53,7 +94,9 @@ CREATE TABLE IF NOT EXISTS friend_requests (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Status posts
+-- =============================================
+-- 5. 状态/朋友圈
+-- =============================================
 CREATE TABLE IF NOT EXISTS status_posts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   author_id TEXT REFERENCES users(uid),
@@ -64,7 +107,6 @@ CREATE TABLE IF NOT EXISTS status_posts (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Status comments
 CREATE TABLE IF NOT EXISTS status_comments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   post_id UUID REFERENCES status_posts(id) ON DELETE CASCADE,
@@ -73,7 +115,9 @@ CREATE TABLE IF NOT EXISTS status_comments (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Messages table
+-- =============================================
+-- 6. 消息 & 会话
+-- =============================================
 CREATE TABLE IF NOT EXISTS messages (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   conversation_id TEXT NOT NULL,
@@ -85,7 +129,6 @@ CREATE TABLE IF NOT EXISTS messages (
   status TEXT DEFAULT 'sent'
 );
 
--- Conversations table
 CREATE TABLE IF NOT EXISTS conversations (
   user_id TEXT REFERENCES users(uid),
   conversation_id TEXT NOT NULL,
@@ -101,20 +144,20 @@ CREATE TABLE IF NOT EXISTS conversations (
   PRIMARY KEY (user_id, conversation_id)
 );
 
--- Storage buckets (run separately in Supabase Storage UI or via SQL)
--- Create buckets: avatars, status_images, chat_images
-
--- Enable realtime for messages and conversations
+-- =============================================
+-- 7. 实时订阅
+-- =============================================
 ALTER PUBLICATION supabase_realtime ADD TABLE messages;
 ALTER PUBLICATION supabase_realtime ADD TABLE conversations;
 
--- Indexes for common queries
-CREATE INDEX IF NOT EXISTS idx_users_phone ON users(phone_number);
+-- =============================================
+-- 8. 索引
+-- =============================================
+CREATE INDEX IF NOT EXISTS idx_users_account ON users(account);
+CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
 CREATE INDEX IF NOT EXISTS idx_groups_member_ids ON groups USING GIN (member_ids);
 CREATE INDEX IF NOT EXISTS idx_contacts_user ON contacts(user_id);
 CREATE INDEX IF NOT EXISTS idx_friend_requests_to_uid ON friend_requests(to_uid, status);
-CREATE INDEX IF NOT EXISTS idx_status_posts_author ON status_posts(author_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_status_comments_post ON status_comments(post_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, timestamp);
-CREATE INDEX IF NOT EXISTS idx_conversations_user ON conversations(user_id, last_message_time DESC);
+CREATE INDEX IF NOT EXISTS idx_conversations_user ON conversations(user_id);

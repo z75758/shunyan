@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../config/app_colors.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/groups_provider.dart';
+import '../../providers/contacts_provider.dart';
 import '../../widgets/app_bottom_nav.dart';
 import 'widgets/home_top_bar.dart';
 
@@ -16,7 +16,6 @@ class HomeScreen extends StatelessWidget {
     final authProvider = context.watch<AuthProvider>();
     final username = authProvider.appUser?.username ?? '';
 
-    // Determine current tab index from location
     final location = GoRouterState.of(context).matchedLocation;
     int currentIndex;
     if (location.startsWith('/home/contacts')) {
@@ -34,11 +33,11 @@ class HomeScreen extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            HomeTopBar(
-              username: username,
-              onBubbleTap: () => _showUngroupedChats(context),
-              onAddTap: () => _showAddMenu(context),
-            ),
+            if (currentIndex == 0)
+              HomeTopBar(
+                username: username,
+                onBubbleTap: () => _showUngroupedChats(context),
+              ),
             Expanded(child: child),
           ],
         ),
@@ -65,45 +64,13 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  void _showAddMenu(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 8),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: const Icon(Icons.create_new_folder, color: AppColors.mossGreen),
-                title: const Text('添加聊天分组'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  context.push('/group/create');
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   void _showUngroupedChats(BuildContext context) {
+    final userId = context.read<AuthProvider>().currentUser?.id;
+    if (userId != null) {
+      context.read<ContactsProvider>().loadIncomingRequests(userId);
+    }
+    final requests = context.read<ContactsProvider>().incomingRequests;
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
@@ -136,11 +103,30 @@ class HomeScreen extends StatelessWidget {
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 16),
+                  if (requests.isNotEmpty) ...[
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.mossGreen.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.person_add,
+                              color: AppColors.mossGreen, size: 20),
+                          const SizedBox(width: 8),
+                          Text('${requests.length} 条好友申请',
+                              style: const TextStyle(color: AppColors.mossGreen)),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 24),
+                  ],
                   Expanded(
                     child: ListView(
                       controller: scrollController,
                       children: [
-                        // Ungrouped chats would be listed here
                         Center(
                           child: Column(
                             children: [

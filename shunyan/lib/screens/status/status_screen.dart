@@ -106,7 +106,7 @@ class _StatusCard extends StatelessWidget {
                 child: Icon(Icons.person, color: Colors.white, size: 18),
               ),
               const SizedBox(width: 10),
-              Text(post.authorId,
+              Text(context.read<StatusProvider>().getUserName(post.authorId),
                   style: const TextStyle(
                       fontWeight: FontWeight.w600, fontSize: 15)),
             ],

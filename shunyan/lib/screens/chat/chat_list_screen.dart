@@ -101,13 +101,15 @@ class ChatListScreen extends StatelessWidget {
           child: GroupCard(
             group: group,
             onTap: () {
-              context.push(
-                '/chat/${group.groupId}?type=group&name=${Uri.encodeComponent(group.name)}',
-              );
+              context.push('/group/${group.groupId}');
             },
             onLongPress: () {
-              showDialog(
+              showModalBottomSheet(
                 context: context,
+                backgroundColor: Colors.white,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                ),
                 builder: (_) => GroupContextMenu(group: group),
               );
             },

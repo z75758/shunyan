@@ -26,26 +26,28 @@ class _AddContactScreenState extends State<AddContactScreen> {
 
   Future<void> _search() async {
     final query = _searchController.text.trim();
-    if (query.isEmpty) return;
+    if (query.isEmpty || query.length != 8 || !RegExp(r'^\d{8}$').hasMatch(query)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('请输入8位数字账号')),
+        );
+      }
+      return;
+    }
 
     setState(() => _isSearching = true);
 
-    // Try by phone first
-    AppUser? user;
-    if (query.startsWith('+') || RegExp(r'^\d+$').hasMatch(query)) {
-      final phone = query.startsWith('+') ? query : '+86$query';
-      user = await context.read<ContactsProvider>().findUserByPhone(phone);
-    }
-    // Then by username
-    if (user == null) {
-      final results = await context.read<ContactsProvider>().searchUsers(query);
-      if (results.isNotEmpty) user = results.first;
-    }
+    final user = await context.read<ContactsProvider>().findUserByAccount(query);
 
     if (mounted) {
       setState(() {
         _foundUser = user;
         _isSearching = false;
+        if (user == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('未找到该账号的用户')),
+          );
+        }
       });
     }
   }
@@ -82,16 +84,18 @@ class _AddContactScreenState extends State<AddContactScreen> {
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
-              // Search bar
               Row(
                 children: [
                   Expanded(
                     child: TextField(
                       controller: _searchController,
+                      keyboardType: TextInputType.number,
+                      maxLength: 8,
                       decoration: const InputDecoration(
-                        hintText: '输入手机号或用户名搜索',
+                        hintText: '输入8位账号搜索',
                         prefixIcon:
                             Icon(Icons.search, color: AppColors.mossGreen),
+                        counterText: '',
                       ),
                       onSubmitted: (_) => _search(),
                     ),
@@ -104,24 +108,6 @@ class _AddContactScreenState extends State<AddContactScreen> {
                 ],
               ),
               const SizedBox(height: 24),
-              // Quick actions
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _QuickAction(
-                    icon: Icons.qr_code_scanner,
-                    label: '扫一扫',
-                    onTap: () => context.push('/contacts/qr-scan'),
-                  ),
-                  _QuickAction(
-                    icon: Icons.qr_code,
-                    label: '我的二维码',
-                    onTap: () => context.push('/contacts/my-qr'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              // Search results
               if (_isSearching)
                 const CircularProgressIndicator(color: AppColors.mossGreen)
               else if (_foundUser != null)
@@ -139,10 +125,20 @@ class _AddContactScreenState extends State<AddContactScreen> {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Text(
-                          _foundUser!.username,
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w500),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _foundUser!.username,
+                              style: const TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w500),
+                            ),
+                            Text(
+                              '账号: ${_foundUser!.account}',
+                              style: const TextStyle(
+                                  fontSize: 12, color: AppColors.textSecondary),
+                            ),
+                          ],
                         ),
                       ),
                       ElevatedButton(
@@ -155,39 +151,6 @@ class _AddContactScreenState extends State<AddContactScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _QuickAction extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  const _QuickAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: AppColors.mossGreen, size: 32),
-          ),
-          const SizedBox(height: 8),
-          Text(label, style: const TextStyle(fontSize: 13)),
-        ],
       ),
     );
   }

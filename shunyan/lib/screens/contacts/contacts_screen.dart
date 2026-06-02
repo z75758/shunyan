@@ -25,20 +25,51 @@ class ContactsScreen extends StatelessWidget {
     final contacts = contactsProvider.acceptedContacts;
     final requests = contactsProvider.incomingRequests;
 
-    // Sort contacts alphabetically by contactId
-    contacts.sort((a, b) => a.contactId.compareTo(b.contactId));
+    contacts.sort((a, b) => (a.alias ?? a.contactId).compareTo(a.alias ?? b.contactId));
+
+    final grouped = _groupByLetter(contacts);
 
     return Column(
       children: [
-        // Friend Requests
+        // AppBar row
+        Container(
+          color: AppColors.mossGreen,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Center(
+                  child: Text(
+                    '联系人',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              GestureDetector(
+                onTap: () => context.push('/contacts/add'),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(Icons.add, color: Colors.white, size: 22),
+                ),
+              ),
+            ],
+          ),
+        ),
+        // Friend requests
         if (requests.isNotEmpty) ...[
           Container(
             color: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: GestureDetector(
-              onTap: () {
-                // Show friend requests
-              },
+              onTap: () {},
               child: Row(
                 children: [
                   Container(
@@ -63,42 +94,72 @@ class ContactsScreen extends StatelessWidget {
           ),
           const Divider(height: 1),
         ],
-        // Add Contact Button
-        Container(
-          color: Colors.white,
-          child: ListTile(
-            leading: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppColors.mossGreen.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(Icons.person_add_alt,
-                  color: AppColors.mossGreen, size: 20),
-            ),
-            title: const Text('添加联系人'),
-            trailing: const Icon(Icons.chevron_right, color: AppColors.textSecondary),
-            onTap: () => context.push('/contacts/add'),
-          ),
-        ),
-        const Divider(height: 1),
-        // Contacts List
+        // Contacts list with letter sections
         Expanded(
           child: ListView.builder(
-            itemCount: contacts.length,
+            itemCount: grouped.entries.length,
             itemBuilder: (context, index) {
-              final contact = contacts[index];
-              return ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: AppColors.mossGreen,
-                  child: Icon(Icons.person, color: Colors.white),
-                ),
-                title: Text(contact.alias ?? contact.contactId),
-                onTap: () => context.push('/contacts/${contact.contactId}'),
+              final entry = grouped.entries.elementAt(index);
+              return _ContactSection(
+                letter: entry.key,
+                contacts: entry.value,
               );
             },
           ),
         ),
+      ],
+    );
+  }
+
+  Map<String, List<Contact>> _groupByLetter(List<Contact> contacts) {
+    final map = <String, List<Contact>>{};
+    for (final contact in contacts) {
+      final name = contact.alias ?? contact.contactId;
+      final letter = name.isNotEmpty ? name[0].toUpperCase() : '#';
+      if (!RegExp(r'[A-Z]').hasMatch(letter)) {
+        map.putIfAbsent('#', () => []).add(contact);
+      } else {
+        map.putIfAbsent(letter, () => []).add(contact);
+      }
+    }
+    return map;
+  }
+}
+
+class _ContactSection extends StatelessWidget {
+  final String letter;
+  final List<Contact> contacts;
+
+  const _ContactSection({required this.letter, required this.contacts});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          color: AppColors.background,
+          child: Text(
+            letter,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+        ...contacts.map((contact) {
+          return ListTile(
+            leading: const CircleAvatar(
+              backgroundColor: AppColors.mossGreen,
+              child: Icon(Icons.person, color: Colors.white),
+            ),
+            title: Text(contact.alias ?? contact.contactId),
+            onTap: () => context.push('/contacts/${contact.contactId}'),
+          );
+        }),
       ],
     );
   }

@@ -138,7 +138,7 @@ class _CreateGroupMembersScreenState extends State<CreateGroupMembersScreen> {
                       });
                     },
                     title: Text(user.username),
-                    subtitle: Text(user.phoneNumber),
+                    subtitle: Text(user.email),
                     activeColor: AppColors.mossGreen,
                   );
                 }).toList(),

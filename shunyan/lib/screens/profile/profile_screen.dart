@@ -15,7 +15,6 @@ class ProfileScreen extends StatelessWidget {
     return ListView(
       children: [
         const SizedBox(height: 32),
-        // Avatar + Info
         Center(
           child: Column(
             children: [
@@ -33,9 +32,15 @@ class ProfileScreen extends StatelessWidget {
               Text(user?.username ?? '未设置',
                   style: const TextStyle(
                       fontSize: 20, fontWeight: FontWeight.w600)),
-              if (user?.bio != null) ...[
+              if (user?.account != null) ...[
                 const SizedBox(height: 4),
-                Text(user!.bio!,
+                Text('账号: ${user!.account}',
+                    style: const TextStyle(
+                        fontSize: 13, color: AppColors.textSecondary)),
+              ],
+              if (user?.bio != null && user!.bio!.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(user.bio!,
                     style: const TextStyle(color: AppColors.textSecondary)),
               ],
               const SizedBox(height: 16),
@@ -53,7 +58,6 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 32),
-        // Settings List
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(

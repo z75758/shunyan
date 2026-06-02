@@ -9,16 +9,78 @@ import '../models/conversation.dart';
 class DbService {
   final SupabaseClient _client = Supabase.instance.client;
 
-  // ── Users ──
+  // ── Account ──
 
-  Future<void> createUser(AppUser user) async {
-    await _client.from('users').insert(user.toMap());
+  /// Atomically increment and return the next account number (00000000–99999999).
+  Future<String> assignAccount() async {
+    final data = await _client
+        .rpc('next_account')
+        .single();
+    return data['account'] as String;
   }
+
+  /// Find user by account number.
+  Future<AppUser?> findUserByAccount(String account) async {
+    try {
+      final data = await _client
+          .from('users')
+          .select()
+          .eq('account', account)
+          .maybeSingle();
+      return data != null ? AppUser.fromMap(data) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Fetch password salt for a given account (for login verification).
+  Future<String?> getPasswordSalt(String account) async {
+    try {
+      final data = await _client
+          .from('users')
+          .select('password_salt')
+          .eq('account', account)
+          .maybeSingle();
+      return data?['password_salt'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Verify password: returns AppUser if match, null otherwise.
+  Future<AppUser?> verifyPassword(String account, String passwordHash, String passwordSalt) async {
+    try {
+      final data = await _client
+          .from('users')
+          .select()
+          .eq('account', account)
+          .eq('password_hash', passwordHash)
+          .eq('password_salt', passwordSalt)
+          .maybeSingle();
+      return data != null ? AppUser.fromMap(data) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Register a new user with account, password hash, and username.
+  Future<AppUser> registerUser(String account, String username, String passwordHash, String passwordSalt) async {
+    final data = await _client.from('users').insert({
+      'account': account,
+      'username': username,
+      'password_hash': passwordHash,
+      'password_salt': passwordSalt,
+      'created_at': DateTime.now().toIso8601String(),
+      'last_seen': DateTime.now().toIso8601String(),
+    }).select().single();
+    return AppUser.fromMap(data);
+  }
+
+  // ── Users ──
 
   Future<AppUser?> getUser(String uid) async {
     try {
-      final data =
-          await _client.from('users').select().eq('uid', uid).single();
+      final data = await _client.from('users').select().eq('uid', uid).single();
       return AppUser.fromMap(data);
     } catch (_) {
       return null;
@@ -29,21 +91,19 @@ class DbService {
     final s = _client.from('users').stream(primaryKey: ['uid']);
     s.eq('uid', uid);
     return s.map((rows) {
-      final match = rows.firstOrNull;
-      return match != null ? AppUser.fromMap(match) : null;
+      final m = rows.firstOrNull;
+      return m != null ? AppUser.fromMap(m) : null;
     });
   }
 
-  Future<AppUser?> findUserByPhone(String phoneNumber) async {
+  Future<AppUser?> findUserByEmail(String email) async {
     try {
       final data = await _client
           .from('users')
           .select()
-          .eq('phone_number', phoneNumber)
-          .limit(1)
+          .eq('email', email)
           .maybeSingle();
-      if (data == null) return null;
-      return AppUser.fromMap(data);
+      return data != null ? AppUser.fromMap(data) : null;
     } catch (_) {
       return null;
     }
@@ -66,14 +126,10 @@ class DbService {
   // ── Groups ──
 
   Stream<List<ChatGroup>> userGroupsStream(String userId) {
-    // Stream entire groups table and filter in Dart (array contains not supported on stream builder)
-    return _client
-        .from('groups')
-        .stream(primaryKey: ['id'])
-        .map((rows) => rows
-            .where((r) => (r['member_ids'] as List).contains(userId))
-            .map((d) => ChatGroup.fromMap(d, d['id'] as String))
-            .toList()
+    return _client.from('groups').stream(primaryKey: ['id']).map((rows) => rows
+        .where((r) => (r['member_ids'] as List).contains(userId))
+        .map((d) => ChatGroup.fromMap(d, d['id'] as String))
+        .toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt)));
   }
 
@@ -84,15 +140,13 @@ class DbService {
         .select('id')
         .single();
     final groupId = data['id'] as String;
-
-    for (final memberId in group.memberIds) {
+    for (final mid in group.memberIds) {
       await _client.from('group_members').insert({
         'group_id': groupId,
-        'user_id': memberId,
-        'role': memberId == group.createdBy ? 'admin' : 'member',
+        'user_id': mid,
+        'role': mid == group.createdBy ? 'admin' : 'member',
       });
     }
-
     return groupId;
   }
 
@@ -106,22 +160,19 @@ class DbService {
   }
 
   Future<void> addGroupMembers(String groupId, List<String> memberIds) async {
-    final group = await _client
+    final g = await _client
         .from('groups')
         .select('member_ids')
         .eq('id', groupId)
         .single();
-    final currentIds = List<String>.from(group['member_ids'] as List);
-    final newIds = [...currentIds, ...memberIds];
-
+    final cur = List<String>.from(g['member_ids'] as List);
     await _client
         .from('groups')
-        .update({'member_ids': newIds}).eq('id', groupId);
-
-    for (final memberId in memberIds) {
+        .update({'member_ids': [...cur, ...memberIds]}).eq('id', groupId);
+    for (final mid in memberIds) {
       await _client.from('group_members').insert({
         'group_id': groupId,
-        'user_id': memberId,
+        'user_id': mid,
         'role': 'member',
       });
     }
@@ -133,9 +184,8 @@ class DbService {
     final s =
         _client.from('contacts').stream(primaryKey: ['user_id', 'contact_id']);
     s.eq('user_id', userId);
-    return s.map((rows) => rows
-        .map((d) => Contact.fromMap(d, d['contact_id'] as String))
-        .toList());
+    return s.map((rows) =>
+        rows.map((d) => Contact.fromMap(d, d['contact_id'] as String)).toList());
   }
 
   Future<void> addContact(String userId, Contact contact) async {
@@ -159,18 +209,17 @@ class DbService {
 
   Stream<List<FriendRequest>> incomingFriendRequestsStream(String userId) {
     final s = _client.from('friend_requests').stream(primaryKey: ['id']);
-    s.eq('to_uid', userId); // Only one eq filter supported; filter status in Dart
+    s.eq('to_uid', userId);
     return s.map((rows) => rows
-        .where((r) =>
-            r['to_uid'] == userId && r['status'] == 'pending')
+        .where((r) => r['to_uid'] == userId && r['status'] == 'pending')
         .map((d) => FriendRequest.fromMap(d, d['id'] as String))
         .toList());
   }
 
-  Future<String> sendFriendRequest(FriendRequest request) async {
+  Future<String> sendFriendRequest(FriendRequest req) async {
     final data = await _client
         .from('friend_requests')
-        .insert(request.toMap())
+        .insert(req.toMap())
         .select('id')
         .single();
     return data['id'] as String;
@@ -181,20 +230,14 @@ class DbService {
     await _client.from('friend_requests').update(data).eq('id', requestId);
   }
 
-  // ── Status Posts ──
+  // ── Status ──
 
   Stream<List<StatusPost>> statusPostsStream(List<String> contactIds) {
-    if (contactIds.isEmpty) {
-      return Stream.value([]);
-    }
-    // Stream all status posts and filter in Dart (in_ not supported on stream builder)
-    return _client
-        .from('status_posts')
-        .stream(primaryKey: ['id'])
-        .map((rows) => rows
-            .where((r) => contactIds.contains(r['author_id'] as String))
-            .map((d) => StatusPost.fromMap(d, d['id'] as String))
-            .toList()
+    if (contactIds.isEmpty) return Stream.value([]);
+    return _client.from('status_posts').stream(primaryKey: ['id']).map((rows) => rows
+        .where((r) => contactIds.contains(r['author_id'] as String))
+        .map((d) => StatusPost.fromMap(d, d['id'] as String))
+        .toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt)));
   }
 
@@ -208,23 +251,16 @@ class DbService {
   }
 
   Future<void> toggleLike(String postId, String userId, bool isLiked) async {
-    final post = await _client
+    final p = await _client
         .from('status_posts')
         .select('liked_by')
         .eq('id', postId)
         .single();
-    final likedBy = List<String>.from(post['liked_by'] as List);
-
-    if (isLiked) {
-      if (!likedBy.contains(userId)) likedBy.add(userId);
-    } else {
-      likedBy.remove(userId);
-    }
-
+    final likedBy = List<String>.from(p['liked_by'] as List);
+    isLiked ? likedBy.add(userId) : likedBy.remove(userId);
     await _client
         .from('status_posts')
-        .update({'liked_by': likedBy})
-        .eq('id', postId);
+        .update({'liked_by': likedBy}).eq('id', postId);
   }
 
   Future<void> addComment(String postId, StatusComment comment) async {
@@ -232,26 +268,22 @@ class DbService {
       'post_id': postId,
       ...comment.toMap(),
     });
-
-    final post = await _client
+    final p = await _client
         .from('status_posts')
         .select('comment_count')
         .eq('id', postId)
         .single();
-    final newCount = (post['comment_count'] as int) + 1;
-    await _client
-        .from('status_posts')
-        .update({'comment_count': newCount})
-        .eq('id', postId);
+    await _client.from('status_posts').update({
+      'comment_count': (p['comment_count'] as int) + 1,
+    }).eq('id', postId);
   }
 
   Stream<List<StatusComment>> commentsStream(String postId) {
     final s = _client.from('status_comments').stream(primaryKey: ['id']);
     s.eq('post_id', postId);
     s.order('created_at');
-    return s.map((rows) => rows
-        .map((d) => StatusComment.fromMap(d, d['id'] as String))
-        .toList());
+    return s.map((rows) =>
+        rows.map((d) => StatusComment.fromMap(d, d['id'] as String)).toList());
   }
 
   // ── Messages ──
@@ -261,21 +293,19 @@ class DbService {
     s.eq('conversation_id', conversationId);
     s.order('timestamp');
     s.limit(50);
-    return s.map((rows) => rows
-        .map((d) => Message.fromMap(d, d['id'] as String))
-        .toList());
+    return s.map(
+        (rows) => rows.map((d) => Message.fromMap(d, d['id'] as String)).toList());
   }
 
-  Future<void> sendMessage(Message message) async {
-    await _client.from('messages').insert(message.toMap());
+  Future<void> sendMessage(Message msg) async {
+    await _client.from('messages').insert(msg.toMap());
   }
 
   Future<void> updateMessageStatus(
       String conversationId, String messageId, String status) async {
     await _client
         .from('messages')
-        .update({'status': status})
-        .eq('id', messageId);
+        .update({'status': status}).eq('id', messageId);
   }
 
   // ── Conversations ──
@@ -288,16 +318,14 @@ class DbService {
     return s.map((rows) => rows.map((d) => Conversation.fromMap(d)).toList());
   }
 
-  Future<void> upsertConversation(
-      String userId, Conversation conversation) async {
+  Future<void> upsertConversation(String userId, Conversation conv) async {
     await _client.from('conversations').upsert({
       'user_id': userId,
-      ...conversation.toMap(),
+      ...conv.toMap(),
     });
   }
 
-  Future<void> clearUnreadCount(
-      String userId, String conversationId) async {
+  Future<void> clearUnreadCount(String userId, String conversationId) async {
     await _client
         .from('conversations')
         .update({'unread_count': 0})
