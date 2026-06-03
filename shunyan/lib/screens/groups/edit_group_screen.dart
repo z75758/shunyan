@@ -37,7 +37,7 @@ class _EditGroupScreenState extends State<EditGroupScreen> {
 
     await context.read<GroupsProvider>().updateGroup(widget.groupId, {
       'name': name,
-      'colorIndex': _colorIndex,
+      'color_index': _colorIndex,
     });
 
     if (mounted) context.pop();

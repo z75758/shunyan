@@ -34,7 +34,7 @@ class _CreateStatusScreenState extends State<CreateStatusScreen> {
     await context.read<StatusProvider>().createPost(
           authorId: userId,
           text: text,
-          imageFiles: [], // No images for now
+          imageUrls: [],
         );
 
     if (mounted) {

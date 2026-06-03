@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/contact.dart';
 import '../models/user.dart';
@@ -8,23 +9,57 @@ class ContactsProvider extends ChangeNotifier {
   List<Contact> _contacts = [];
   List<FriendRequest> _incomingRequests = [];
   bool _isLoading = false;
+  StreamSubscription? _contactsSub;
+  StreamSubscription? _requestsSub;
+  final Map<String, String> _userNames = {};
 
   ContactsProvider(this._db);
 
   List<Contact> get contacts => _contacts;
   List<Contact> get acceptedContacts => _contacts.where((c) => c.status == ContactStatus.accepted).toList();
   List<FriendRequest> get incomingRequests => _incomingRequests;
+  int get pendingRequestCount => _incomingRequests.where((r) => r.status == 'pending').length;
   bool get isLoading => _isLoading;
 
-  void loadContacts(String userId) {
-    _db.userContactsStream(userId).listen((contacts) { _contacts = contacts; notifyListeners(); });
+  String getUserName(String uid) => _userNames[uid] ?? uid.substring(0, 8);
+
+  /// Start persistent real-time subscriptions for this user.
+  void startListening(String userId) {
+    _contactsSub?.cancel();
+    _requestsSub?.cancel();
+
+    _contactsSub = _db.userContactsStream(userId).listen((contacts) {
+      _contacts = contacts;
+      _fetchContactNames(contacts);
+      notifyListeners();
+    });
+
+    _requestsSub = _db.incomingFriendRequestsStream(userId).listen((reqs) async {
+      _incomingRequests = reqs;
+      for (final req in reqs) {
+        if (!_userNames.containsKey(req.fromUid)) {
+          final user = await _db.getUser(req.fromUid);
+          if (user != null) {
+            _userNames[req.fromUid] = user.username;
+          }
+        }
+      }
+      notifyListeners();
+    });
   }
 
-  void loadIncomingRequests(String userId) {
-    _db.incomingFriendRequestsStream(userId).listen((reqs) { _incomingRequests = reqs; notifyListeners(); });
+  Future<void> _fetchContactNames(List<Contact> contacts) async {
+    for (final contact in contacts) {
+      if (!_userNames.containsKey(contact.contactId)) {
+        final user = await _db.getUser(contact.contactId);
+        if (user != null) {
+          _userNames[contact.contactId] = user.username;
+        }
+      }
+    }
+    notifyListeners();
   }
 
-  Future<AppUser?> findUserByEmail(String email) => _db.findUserByEmail(email);
   Future<AppUser?> findUserByAccount(String account) => _db.findUserByAccount(account);
   Future<List<AppUser>> searchUsers(String query) => _db.searchUsers(query);
 
@@ -41,4 +76,13 @@ class ContactsProvider extends ChangeNotifier {
 
   Future<void> rejectFriendRequest(String requestId) async => _db.updateFriendRequest(requestId, {'status': 'rejected'});
   Future<void> removeContact(String userId, String contactId) async => _db.updateContact(userId, contactId, {'status': 'blocked'});
+
+  void clearRequests() { _incomingRequests = []; notifyListeners(); }
+
+  @override
+  void dispose() {
+    _contactsSub?.cancel();
+    _requestsSub?.cancel();
+    super.dispose();
+  }
 }

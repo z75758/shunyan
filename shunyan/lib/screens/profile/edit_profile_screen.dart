@@ -36,10 +36,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (username.isEmpty) return;
 
     final provider = context.read<AuthProvider>();
-    final uid = provider.currentUser?.id;
+    final uid = provider.currentUser?.uid;
     if (uid == null) return;
 
-    // Updated via firestore_service through the provider's update mechanism
+    try {
+      await provider.updateProfile(uid: uid, username: username, bio: bio);
+    } catch (_) {}
     if (mounted) context.pop();
   }
 

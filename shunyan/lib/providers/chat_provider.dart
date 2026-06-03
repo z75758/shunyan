@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/message.dart';
 import '../models/conversation.dart';
@@ -8,6 +9,8 @@ class ChatProvider extends ChangeNotifier {
   List<Message> _messages = [];
   List<Conversation> _conversations = [];
   bool _isLoading = false;
+  StreamSubscription? _convSub;
+  StreamSubscription? _msgSub;
 
   ChatProvider(this._db);
 
@@ -15,12 +18,23 @@ class ChatProvider extends ChangeNotifier {
   List<Conversation> get conversations => _conversations;
   bool get isLoading => _isLoading;
 
-  void loadConversations(String userId) {
-    _db.conversationsStream(userId).listen((convs) { _conversations = convs; notifyListeners(); });
+  /// Start persistent real-time subscription for conversations.
+  void startListening(String userId) {
+    _convSub?.cancel();
+    _convSub = _db.conversationsStream(userId).listen((convs) {
+      _conversations = convs;
+      notifyListeners();
+    });
   }
 
+  void loadConversations(String userId) => startListening(userId);
+
   void loadMessages(String conversationId) {
-    _db.messagesStream(conversationId).listen((msgs) { _messages = msgs; notifyListeners(); });
+    _msgSub?.cancel();
+    _msgSub = _db.messagesStream(conversationId).listen((msgs) {
+      _messages = msgs;
+      notifyListeners();
+    });
   }
 
   Future<void> sendTextMessage({required String conversationId, required String senderId, required String text, required List<String> participantIds, required ConversationType convType, String? groupName, String? otherUserName, String? otherUserAvatar}) async {
@@ -47,4 +61,11 @@ class ChatProvider extends ChangeNotifier {
 
   Future<void> markAsRead(String userId, String conversationId) async => _db.clearUnreadCount(userId, conversationId);
   void clearMessages() { _messages = []; notifyListeners(); }
+
+  @override
+  void dispose() {
+    _convSub?.cancel();
+    _msgSub?.cancel();
+    super.dispose();
+  }
 }

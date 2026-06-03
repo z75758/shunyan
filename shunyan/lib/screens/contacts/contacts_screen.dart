@@ -6,28 +6,29 @@ import '../../models/contact.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/contacts_provider.dart';
 
-class ContactsScreen extends StatelessWidget {
+class ContactsScreen extends StatefulWidget {
   const ContactsScreen({super.key});
 
+  @override
+  State<ContactsScreen> createState() => _ContactsScreenState();
+}
+
+class _ContactsScreenState extends State<ContactsScreen> {
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
     final contactsProvider = context.watch<ContactsProvider>();
-    final userId = authProvider.currentUser?.id;
-
-    if (userId != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        contactsProvider.loadContacts(userId);
-        contactsProvider.loadIncomingRequests(userId);
-      });
-    }
 
     final contacts = contactsProvider.acceptedContacts;
     final requests = contactsProvider.incomingRequests;
 
-    contacts.sort((a, b) => (a.alias ?? a.contactId).compareTo(a.alias ?? b.contactId));
+    contacts.sort((a, b) {
+      final nameA = a.alias ?? contactsProvider.getUserName(a.contactId);
+      final nameB = b.alias ?? contactsProvider.getUserName(b.contactId);
+      return nameA.compareTo(nameB);
+    });
 
-    final grouped = _groupByLetter(contacts);
+    final grouped = _groupByLetter(contacts, contactsProvider);
 
     return Column(
       children: [
@@ -69,7 +70,7 @@ class ContactsScreen extends StatelessWidget {
             color: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: GestureDetector(
-              onTap: () {},
+              onTap: () => _showFriendRequests(),
               child: Row(
                 children: [
                   Container(
@@ -111,10 +112,106 @@ class ContactsScreen extends StatelessWidget {
     );
   }
 
-  Map<String, List<Contact>> _groupByLetter(List<Contact> contacts) {
+  void _showFriendRequests() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) {
+        final requestsProvider = context.watch<ContactsProvider>();
+        final requests = requestsProvider.incomingRequests;
+        final userId = context.read<AuthProvider>().currentUser?.id ?? '';
+
+        return DraggableScrollableSheet(
+          initialChildSize: 0.6,
+          minChildSize: 0.3,
+          maxChildSize: 0.9,
+          expand: false,
+          builder: (context, scrollController) {
+            return SafeArea(
+              child: Column(
+                children: [
+                  const SizedBox(height: 8),
+                  Container(
+                    width: 40, height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('好友申请',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 16),
+                  if (requests.isEmpty)
+                    const Expanded(
+                      child: Center(
+                        child: Text('暂无好友申请',
+                            style: TextStyle(color: AppColors.textSecondary)),
+                      ),
+                    )
+                  else
+                    Expanded(
+                      child: ListView.builder(
+                        controller: scrollController,
+                        itemCount: requests.length,
+                        itemBuilder: (context, index) {
+                          final req = requests[index];
+                          final userName = context.read<ContactsProvider>().getUserName(req.fromUid);
+                          return ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: AppColors.mossGreen,
+                              child: Text(userName[0].toUpperCase(),
+                                  style: const TextStyle(color: Colors.white)),
+                            ),
+                            title: Text(userName),
+                            subtitle: req.message != null
+                                ? Text(req.message!)
+                                : const Text('请求添加你为好友',
+                                    style: TextStyle(fontSize: 13)),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                TextButton(
+                                  onPressed: () async {
+                                    await context.read<ContactsProvider>().acceptFriendRequest(
+                                      req.requestId, req, userId,
+                                    );
+                                  },
+                                  child: const Text('接受',
+                                      style: TextStyle(color: AppColors.mossGreen)),
+                                ),
+                                TextButton(
+                                  onPressed: () async {
+                                    await context.read<ContactsProvider>().rejectFriendRequest(
+                                      req.requestId,
+                                    );
+                                  },
+                                  child: const Text('拒绝',
+                                      style: TextStyle(color: Colors.red)),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Map<String, List<Contact>> _groupByLetter(List<Contact> contacts, ContactsProvider provider) {
     final map = <String, List<Contact>>{};
     for (final contact in contacts) {
-      final name = contact.alias ?? contact.contactId;
+      final name = contact.alias ?? provider.getUserName(contact.contactId);
       final letter = name.isNotEmpty ? name[0].toUpperCase() : '#';
       if (!RegExp(r'[A-Z]').hasMatch(letter)) {
         map.putIfAbsent('#', () => []).add(contact);
@@ -151,12 +248,16 @@ class _ContactSection extends StatelessWidget {
           ),
         ),
         ...contacts.map((contact) {
+          final provider = context.read<ContactsProvider>();
           return ListTile(
-            leading: const CircleAvatar(
+            leading: CircleAvatar(
               backgroundColor: AppColors.mossGreen,
-              child: Icon(Icons.person, color: Colors.white),
+              child: Text(
+                (contact.alias ?? provider.getUserName(contact.contactId))[0].toUpperCase(),
+                style: const TextStyle(color: Colors.white),
+              ),
             ),
-            title: Text(contact.alias ?? contact.contactId),
+            title: Text(contact.alias ?? provider.getUserName(contact.contactId)),
             onTap: () => context.push('/contacts/${contact.contactId}'),
           );
         }),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/chat_group.dart';
 import '../services/db_service.dart';
@@ -6,6 +7,7 @@ class GroupsProvider extends ChangeNotifier {
   final DbService _db;
   List<ChatGroup> _groups = [];
   bool _isLoading = false;
+  StreamSubscription? _groupsSub;
 
   GroupsProvider(this._db);
 
@@ -13,7 +15,8 @@ class GroupsProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
 
   void loadGroups(String userId) {
-    _db.userGroupsStream(userId).listen((groups) {
+    _groupsSub?.cancel();
+    _groupsSub = _db.userGroupsStream(userId).listen((groups) {
       _groups = groups;
       notifyListeners();
     });
@@ -36,6 +39,4 @@ class GroupsProvider extends ChangeNotifier {
   ChatGroup? getGroupById(String groupId) {
     try { return _groups.firstWhere((g) => g.groupId == groupId); } catch (_) { return null; }
   }
-
-  ChatGroup? findById(String groupId) => getGroupById(groupId);
 }

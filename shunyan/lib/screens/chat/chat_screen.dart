@@ -5,6 +5,8 @@ import '../../models/message.dart';
 import '../../models/conversation.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/chat_provider.dart';
+import '../../providers/contacts_provider.dart';
+import '../../providers/groups_provider.dart';
 import 'widgets/message_bubble.dart';
 import 'widgets/chat_input_bar.dart';
 
@@ -67,15 +69,24 @@ class _ChatScreenState extends State<ChatScreen> {
 
     final authProvider = context.read<AuthProvider>();
     final chatProvider = context.read<ChatProvider>();
+    final groupsProvider = context.read<GroupsProvider>();
     final userId = authProvider.currentUser?.id;
     if (userId == null) return;
-    final username = authProvider.appUser?.username ?? '';
 
     final isGroup = widget.type == 'group';
     final convType = isGroup ? ConversationType.group : ConversationType.direct;
 
     // Build participant list
-    final participants = _getParticipants(userId);
+    final participants = isGroup
+        ? (groupsProvider.getGroupById(widget.conversationId)?.memberIds ?? [userId])
+        : _getDirectParticipants(userId);
+
+    // For direct chats, get the other user's name
+    String? otherUserName;
+    if (!isGroup) {
+      final otherId = participants.firstWhere((id) => id != userId, orElse: () => '');
+      otherUserName = context.read<ContactsProvider>().getUserName(otherId);
+    }
 
     chatProvider.sendTextMessage(
       conversationId: widget.conversationId,
@@ -84,22 +95,16 @@ class _ChatScreenState extends State<ChatScreen> {
       participantIds: participants,
       convType: convType,
       groupName: isGroup ? widget.name : null,
-      otherUserName: isGroup ? null : username,
+      otherUserName: otherUserName,
     );
 
     _messageController.clear();
     _scrollToBottom();
   }
 
-  List<String> _getParticipants(String userId) {
-    // For direct chat, conversationId is sorted pair
-    if (widget.type == 'direct') {
-      final parts = widget.conversationId.split('_');
-      return parts;
-    }
-    // For group, get from provider
-    // Simplified: just include self
-    return [userId];
+  List<String> _getDirectParticipants(String userId) {
+    final parts = widget.conversationId.split('_');
+    return parts;
   }
 
   @override

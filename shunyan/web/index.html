@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="瞬言">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
@@ -11,16 +11,15 @@
   <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#A8C8A0">
-  <link rel="preconnect" href="https://mbleosbkslrooztywidk.supabase.co" crossorigin>
-  <title>瞬言 - PWA</title>
+  <base href="/">
+  <title>瞬言</title>
+  <style>
+    body { margin:0; background:#F5F5F5; font-family:sans-serif; }
+    #loading { color:#A8C8A0; text-align:center; padding-top:40vh; font-size:18px; }
+  </style>
 </head>
-<body style="background-color: #F5F5F5;">
-  <div id="loading" style="color:#A8C8A0;text-align:center;padding-top:40vh;font-size:20px;font-family:sans-serif;">瞬言加载中...</div>
-  <script>
-    window.addEventListener('error', function(e) {
-      document.getElementById('loading').textContent = 'Error: ' + (e.message || 'unknown');
-    });
-  </script>
-  <script src="flutter_bootstrap.js?v=3"></script>
+<body>
+  <div id="loading">瞬言</div>
+  <script src="flutter_bootstrap.js"></script>
 </body>
 </html>

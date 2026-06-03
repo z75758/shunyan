@@ -103,6 +103,12 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateProfile({required String uid, required String username, String? bio}) async {
+    await _db.updateUser(uid, {'username': username, 'bio': bio});
+    _currentUser = await _db.getUser(uid);
+    notifyListeners();
+  }
+
   void clearError() {
     _error = null;
     notifyListeners();

@@ -10,23 +10,33 @@ import '../../providers/chat_provider.dart';
 import '../home/widgets/group_card.dart';
 import '../home/widgets/group_context_menu.dart';
 
-class ChatListScreen extends StatelessWidget {
+class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key});
+
+  @override
+  State<ChatListScreen> createState() => _ChatListScreenState();
+}
+
+class _ChatListScreenState extends State<ChatListScreen> {
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      final userId = context.read<AuthProvider>().currentUser?.id;
+      if (userId != null) {
+        context.read<GroupsProvider>().loadGroups(userId);
+        _started = true;
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
     final groupsProvider = context.watch<GroupsProvider>();
     final chatProvider = context.watch<ChatProvider>();
-    final userId = authProvider.currentUser?.id;
-
-    if (userId != null) {
-      // Ensure data is being loaded
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        groupsProvider.loadGroups(userId);
-        chatProvider.loadConversations(userId);
-      });
-    }
 
     final groups = groupsProvider.groups;
     final conversations = chatProvider.conversations;

@@ -42,6 +42,54 @@ class _CreateGroupMembersScreenState extends State<CreateGroupMembersScreen> {
     }
   }
 
+  Widget _buildContactList(List contacts) {
+    final isSearching = _searchController.text.isNotEmpty;
+    if (isSearching) {
+      return ListView(
+        children: _searchResults.map((user) {
+          final isSelected = _selectedIds.contains(user.uid);
+          return CheckboxListTile(
+            value: isSelected,
+            onChanged: (val) {
+              setState(() {
+                if (val == true) {
+                  _selectedIds.add(user.uid);
+                } else {
+                  _selectedIds.remove(user.uid);
+                }
+              });
+            },
+            title: Text(user.username),
+            subtitle: Text('账号: ${user.account}'),
+            activeColor: AppColors.mossGreen,
+          );
+        }).toList(),
+      );
+    }
+    // Show all contacts when not searching
+    final contactsProvider = context.read<ContactsProvider>();
+    return ListView(
+      children: contacts.map((contact) {
+        final name = contactsProvider.getUserName(contact.contactId);
+        final isSelected = _selectedIds.contains(contact.contactId);
+        return CheckboxListTile(
+          value: isSelected,
+          onChanged: (val) {
+            setState(() {
+              if (val == true) {
+                _selectedIds.add(contact.contactId);
+              } else {
+                _selectedIds.remove(contact.contactId);
+              }
+            });
+          },
+          title: Text(name),
+          activeColor: AppColors.mossGreen,
+        );
+      }).toList(),
+    );
+  }
+
   Future<void> _createGroup() async {
     final authProvider = context.read<AuthProvider>();
     final groupsProvider = context.read<GroupsProvider>();
@@ -122,27 +170,7 @@ class _CreateGroupMembersScreenState extends State<CreateGroupMembersScreen> {
                 ),
               ),
             Expanded(
-              child: ListView(
-                children: (_searchController.text.isEmpty ? [] : _searchResults)
-                    .map((user) {
-                  final isSelected = _selectedIds.contains(user.uid);
-                  return CheckboxListTile(
-                    value: isSelected,
-                    onChanged: (val) {
-                      setState(() {
-                        if (val == true) {
-                          _selectedIds.add(user.uid);
-                        } else {
-                          _selectedIds.remove(user.uid);
-                        }
-                      });
-                    },
-                    title: Text(user.username),
-                    subtitle: Text(user.email),
-                    activeColor: AppColors.mossGreen,
-                  );
-                }).toList(),
-              ),
+              child: _buildContactList(contacts),
             ),
             Padding(
               padding: const EdgeInsets.all(16),

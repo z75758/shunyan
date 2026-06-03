@@ -19,7 +19,7 @@ class GroupDetailScreen extends StatelessWidget {
     final authProvider = context.watch<AuthProvider>();
     final userId = authProvider.currentUser?.id ?? '';
 
-    final group = groupsProvider.findById(groupId);
+    final group = groupsProvider.getGroupById(groupId);
 
     if (userId.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -156,7 +156,7 @@ class GroupDetailScreen extends StatelessWidget {
 
   void _startChat(BuildContext context, String userId) {
     final groupsProvider = context.read<GroupsProvider>();
-    final group = groupsProvider.findById(groupId);
+    final group = groupsProvider.getGroupById(groupId);
     if (group == null || group.memberIds.isEmpty) return;
 
     showModalBottomSheet(

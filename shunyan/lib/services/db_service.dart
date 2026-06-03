@@ -93,7 +93,7 @@ class DbService {
     return s.map((rows) {
       final m = rows.firstOrNull;
       return m != null ? AppUser.fromMap(m) : null;
-    });
+    }).handleError((_) => null);
   }
 
   Future<AppUser?> findUserByEmail(String email) async {
@@ -130,7 +130,7 @@ class DbService {
         .where((r) => (r['member_ids'] as List).contains(userId))
         .map((d) => ChatGroup.fromMap(d, d['id'] as String))
         .toList()
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt)));
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt))).handleError((_) => <ChatGroup>[]);
   }
 
   Future<String> createGroup(ChatGroup group) async {
@@ -185,15 +185,19 @@ class DbService {
         _client.from('contacts').stream(primaryKey: ['user_id', 'contact_id']);
     s.eq('user_id', userId);
     return s.map((rows) =>
-        rows.map((d) => Contact.fromMap(d, d['contact_id'] as String)).toList());
+        rows.map((d) => Contact.fromMap(d, d['contact_id'] as String)).toList()).handleError((_) => <Contact>[]);
   }
 
   Future<void> addContact(String userId, Contact contact) async {
-    await _client.from('contacts').insert({
-      'user_id': userId,
-      'contact_id': contact.contactId,
-      ...contact.toMap(),
-    });
+    try {
+      await _client.from('contacts').upsert({
+        'user_id': userId,
+        'contact_id': contact.contactId,
+        ...contact.toMap(),
+      });
+    } catch (_) {
+      // Contact already exists, ignore
+    }
   }
 
   Future<void> updateContact(
@@ -213,7 +217,7 @@ class DbService {
     return s.map((rows) => rows
         .where((r) => r['to_uid'] == userId && r['status'] == 'pending')
         .map((d) => FriendRequest.fromMap(d, d['id'] as String))
-        .toList());
+        .toList()).handleError((_) => <FriendRequest>[]);
   }
 
   Future<String> sendFriendRequest(FriendRequest req) async {
@@ -238,7 +242,7 @@ class DbService {
         .where((r) => contactIds.contains(r['author_id'] as String))
         .map((d) => StatusPost.fromMap(d, d['id'] as String))
         .toList()
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt)));
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt))).handleError((_) => <StatusPost>[]);
   }
 
   Future<String> createStatusPost(StatusPost post) async {
@@ -283,7 +287,7 @@ class DbService {
     s.eq('post_id', postId);
     s.order('created_at');
     return s.map((rows) =>
-        rows.map((d) => StatusComment.fromMap(d, d['id'] as String)).toList());
+        rows.map((d) => StatusComment.fromMap(d, d['id'] as String)).toList()).handleError((_) => <StatusComment>[]);
   }
 
   // ── Messages ──
@@ -294,7 +298,7 @@ class DbService {
     s.order('timestamp');
     s.limit(50);
     return s.map(
-        (rows) => rows.map((d) => Message.fromMap(d, d['id'] as String)).toList());
+        (rows) => rows.map((d) => Message.fromMap(d, d['id'] as String)).toList()).handleError((_) => <Message>[]);
   }
 
   Future<void> sendMessage(Message msg) async {
@@ -315,7 +319,7 @@ class DbService {
         .from('conversations')
         .stream(primaryKey: ['user_id', 'conversation_id']);
     s.eq('user_id', userId);
-    return s.map((rows) => rows.map((d) => Conversation.fromMap(d)).toList());
+    return s.map((rows) => rows.map((d) => Conversation.fromMap(d)).toList()).handleError((_) => <Conversation>[]);
   }
 
   Future<void> upsertConversation(String userId, Conversation conv) async {

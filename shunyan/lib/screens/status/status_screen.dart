@@ -7,31 +7,36 @@ import '../../providers/contacts_provider.dart';
 import '../../providers/status_provider.dart';
 import '../../models/status_post.dart';
 
-class StatusScreen extends StatelessWidget {
+class StatusScreen extends StatefulWidget {
   const StatusScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final authProvider = context.watch<AuthProvider>();
-    final contactsProvider = context.watch<ContactsProvider>();
-    final statusProvider = context.watch<StatusProvider>();
-    final userId = authProvider.currentUser?.id;
+  State<StatusScreen> createState() => _StatusScreenState();
+}
 
+class _StatusScreenState extends State<StatusScreen> {
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    final userId = context.read<AuthProvider>().currentUser?.id;
     if (userId != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        contactsProvider.loadContacts(userId);
-        final contactIds = contactsProvider.acceptedContacts
-            .map((c) => c.contactId)
-            .toList();
-        statusProvider.loadPosts([userId, ...contactIds]);
-      });
+      final contactIds = context.read<ContactsProvider>().acceptedContacts
+          .map((c) => c.contactId).toList();
+      context.read<StatusProvider>().loadPosts([userId, ...contactIds]);
+      _started = true;
     }
+  }
 
+  @override
+  Widget build(BuildContext context) {
+    final statusProvider = context.watch<StatusProvider>();
     final posts = statusProvider.posts;
 
     return Column(
       children: [
-        // Header with create button
         Container(
           color: Colors.white,
           padding: const EdgeInsets.all(16),
@@ -46,9 +51,7 @@ class StatusScreen extends StatelessWidget {
                 onPressed: () => context.push('/status/create'),
                 icon: const Icon(Icons.edit, size: 18),
                 label: const Text('发布'),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.mossGreen,
-                ),
+                style: TextButton.styleFrom(foregroundColor: AppColors.mossGreen),
               ),
             ],
           ),
@@ -60,12 +63,10 @@ class StatusScreen extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.circle_outlined,
-                          size: 64, color: Colors.grey.shade300),
+                      Icon(Icons.circle_outlined, size: 64, color: Colors.grey.shade300),
                       const SizedBox(height: 16),
                       Text('暂无状态更新',
-                          style: TextStyle(
-                              color: Colors.grey.shade400, fontSize: 16)),
+                          style: TextStyle(color: Colors.grey.shade400, fontSize: 16)),
                     ],
                   ),
                 )
@@ -107,36 +108,12 @@ class _StatusCard extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Text(context.read<StatusProvider>().getUserName(post.authorId),
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w600, fontSize: 15)),
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
             ],
           ),
           if (post.text != null) ...[
             const SizedBox(height: 10),
             Text(post.text!, style: const TextStyle(fontSize: 15)),
-          ],
-          if (post.imageUrls.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 200,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: post.imageUrls.map((url) {
-                  return Container(
-                    width: 200,
-                    margin: const EdgeInsets.only(right: 8),
-                    decoration: BoxDecoration(
-                      color: AppColors.background,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Center(
-                      child: Icon(Icons.image,
-                          size: 48, color: Colors.grey.shade300),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
           ],
           const SizedBox(height: 12),
           Row(
@@ -153,9 +130,7 @@ class _StatusCard extends StatelessWidget {
                     Icon(
                       Icons.favorite_border,
                       size: 18,
-                      color: post.likedBy.isNotEmpty
-                          ? AppColors.mossGreen
-                          : AppColors.textSecondary,
+                      color: post.likedBy.isNotEmpty ? AppColors.mossGreen : AppColors.textSecondary,
                     ),
                     const SizedBox(width: 4),
                     Text('${post.likedBy.length}',
@@ -168,8 +143,7 @@ class _StatusCard extends StatelessWidget {
                 onTap: () => context.push('/status/${post.postId}'),
                 child: const Row(
                   children: [
-                    Icon(Icons.comment_outlined,
-                        size: 18, color: AppColors.textSecondary),
+                    Icon(Icons.comment_outlined, size: 18, color: AppColors.textSecondary),
                     SizedBox(width: 4),
                     Text('评论', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
                   ],

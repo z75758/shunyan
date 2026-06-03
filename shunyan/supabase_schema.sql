@@ -149,6 +149,9 @@ CREATE TABLE IF NOT EXISTS conversations (
 -- =============================================
 ALTER PUBLICATION supabase_realtime ADD TABLE messages;
 ALTER PUBLICATION supabase_realtime ADD TABLE conversations;
+ALTER PUBLICATION supabase_realtime ADD TABLE friend_requests;
+ALTER PUBLICATION supabase_realtime ADD TABLE groups;
+ALTER PUBLICATION supabase_realtime ADD TABLE contacts;
 
 -- =============================================
 -- 8. 索引
