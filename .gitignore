@@ -6,3 +6,7 @@ shunyan/ios/Pods/
 shunyan/.flutter-plugins-dependencies
 shunyan/pubspec.lock
 shunyan/*.log
+
+# TravelRating - separate repository
+TravelRating/
+TravelRating_bak/
