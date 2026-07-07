@@ -6,3 +6,15 @@ shunyan/ios/Pods/
 shunyan/.flutter-plugins-dependencies
 shunyan/pubspec.lock
 shunyan/*.log
+
+# TravelRating - Maven build output
+TravelRating/target/
+TravelRating/data/
+TravelRating/src/main/webapp/uploads/
+TravelRating/src/main/webappuploads/
+TravelRating/*.log
+
+# Misc
+*.zip
+taste-skill/
+tomcat.zip
